@@ -1,17 +1,21 @@
-# Leafdesk 0.3
+# Leafdesk 0.3.1
 
-[Open Leafdesk](https://antivuze.github.io/Leafdesk/) · [Try the sample](https://antivuze.github.io/Leafdesk/Leafdesk.html#sample) · [Download the offline editor](https://github.com/antivuze/Leafdesk/raw/refs/heads/main/Leafdesk.html)
+[Open Leafdesk](https://leafdesk-pdf.greatmoth32.chatgpt.site/) · [Try the sample](https://leafdesk-pdf.greatmoth32.chatgpt.site/Leafdesk#sample) · [Download the offline editor](https://leafdesk-pdf.greatmoth32.chatgpt.site/Leafdesk-0.3.1-portable.zip)
 
 Leafdesk is a free PDF editor for your browser. Open a file, make changes and export a copy. No sign-in, document upload or subscription.
 
 ## Windows and macOS
 
-1. Visit the link above and choose **Download**. Keep the downloaded Leafdesk.html file.
+1. Visit the link above and choose **Download**. Extract the ZIP and keep Leafdesk.html.
 2. Double-click it to open it in a current desktop browser. If needed, use Open With and choose Chrome or Edge.
 3. Pick **Try a sample** to explore the editor. Choose **All tools** to start a specific task.
 4. Save your changes with **Export** before closing the tab.
 
 The same standalone HTML file runs on both platforms. This is a portable browser application. No EXE or DMG installer is required. The hosted editor also offers a web app manifest and offline caching. Where available, use your browser’s Install option or Add to Dock. Keep the file for reliable offline access because browsers may clear caches.
+
+## Editing shortcuts
+
+Move a selected mark with the arrow keys. Hold Shift to move ten points at a time. Press Escape to cancel a drag. Apply text with Ctrl or Command and Enter. Find includes added notes and skips pages with crops, replacements or redactions. Export shows the selected page count before downloading.
 
 ## Tools
 
@@ -55,6 +59,8 @@ python3 -m pip install playwright pymupdf python-docx openpyxl python-pptx
 python3 -m playwright install chromium
 npm test
 python3 advanced.py
+python3 regression.py
+python3 portable.py build --web
 ```
 
 Set CHROME_BIN to an existing Chromium executable if needed. The Python dependencies are for tests only. Serve this directory at localhost to exercise the web version. Bump the cache name in sw.js with each release. The generated editor embeds the PDF, OCR and conversion libraries and their notices.

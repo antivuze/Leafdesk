@@ -1142,3 +1142,63 @@ body:has(#home[hidden]) #getApp {
     min-height: 49px;
   }
 }
+#fields,
+#fields > *,
+#fields label,
+#fields input,
+#fields select,
+#fields textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+#fields {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+#presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 3px;
+  border-radius: 13px;
+  background: var(--hover);
+}
+#fields #presets button {
+  justify-content: center;
+  min-height: 34px;
+  font-size: 13px;
+  padding: 4px;
+  gap: 0;
+  border-radius: 10px;
+}
+#presets button[aria-pressed="true"] {
+  background: var(--solid);
+  box-shadow: 0 1px 5px #0002;
+  color: var(--blue);
+  font-weight: 600;
+}
+#rangeInfo {
+  color: var(--quiet);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#fields:has([aria-invalid="true"]) #rangeInfo {
+  color: #d94439;
+}
+#results button {
+  width: 100%;
+  text-align: left;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#results svg {
+  flex: none;
+}
+#foot:has(button) {
+  position: sticky;
+  bottom: -22px;
+  background: var(--solid);
+  padding-bottom: 12px;
+  margin-bottom: -12px;
+  z-index: 2;
+}

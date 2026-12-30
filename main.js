@@ -69,6 +69,7 @@ function modal(title, html, ok, fn) {
   $("foot").replaceChildren();
   if (ok) button("foot", "", ok, fn, true).className = "blue";
   if (!$("modal").open) $("modal").showModal();
+  $("modal").scrollTop = 0;
 }
 const close = () => $("modal").close();
 bind("close", "X", "Close", close);
@@ -456,17 +457,54 @@ async function render() {
   $("paper").style.visibility = "visible";
   $("view").scrollTop = 0;
   loaded = true;
+  updateThumbnail();
 }
-let dragPage = null;
+let dragPage = null,
+  thumbnailObserver;
 async function thumbs() {
   const id = ++thumbId;
+  thumbnailObserver?.disconnect();
+  const waiting = new Set();
+  let drawing = false;
+  async function drain() {
+    if (drawing) return;
+    drawing = true;
+    try {
+      while (waiting.size && id === thumbId) {
+        const b = waiting.values().next().value;
+        waiting.delete(b);
+        try {
+          await renderThumb(+b.dataset.page, b);
+          if (id === thumbId) thumbnailObserver.unobserve(b);
+        } catch (e) {
+          if (id === thumbId)
+            b.title = "Preview unavailable. Open page " + (+b.dataset.page + 1);
+        }
+      }
+    } finally {
+      drawing = false;
+    }
+  }
+  thumbnailObserver = new IntersectionObserver(
+    (entries) => {
+      if (id !== thumbId) return;
+      for (const entry of entries) {
+        if (entry.isIntersecting) waiting.add(entry.target);
+        else waiting.delete(entry.target);
+      }
+      drain();
+    },
+    { root: $("thumbs"), rootMargin: "300px 0px" },
+  );
   $("thumbs").replaceChildren();
   pages.forEach((p, i) => {
     const b = button("thumbs", "", "Page " + (i + 1), () => {
       if (narrow.matches) $("panel").click();
       go(i);
     });
-    b.append(canvas(105, 137), String(i + 1));
+    b.append(canvas(10, 13), String(i + 1));
+    b.dataset.page = i;
+    thumbnailObserver.observe(b);
     b.draggable = true;
     b.ondragstart = (e) => {
       dragPage = i;
@@ -499,7 +537,7 @@ async function thumbs() {
     };
   });
   highlight();
-  for (let i = 0; i < pages.length; i++) {
+  async function renderThumb(i, b) {
     let p = pages[i],
       pg = await sourcePage(p),
       v = pg.getViewport({ scale: 1, rotation: pg.rotate + p.rot });
@@ -508,10 +546,10 @@ async function thumbs() {
     if (id !== thumbId) return;
     if (active() === p && loaded) {
       updateThumbnail();
-      continue;
+      return;
     }
     paint(c, { ...p, w: v.width, h: v.height });
-    $("thumbs").children[i].firstChild.replaceWith(c);
+    b.firstChild.replaceWith(c);
   }
 }
 function highlight() {
@@ -568,7 +606,7 @@ const hints = {
   Arrow: "Drag to point",
   Sign: "Drag to place your signature",
   Image: "Drag to place the image",
-  Redact: "Drag to cover. Export flattens this page.",
+  Redact: "Drag to cover. Redaction flattens the whole export.",
   Crop: "Drag to keep an area. Export flattens this page.",
 };
 for (let [name, icon] of Object.entries(tools))
@@ -682,7 +720,22 @@ function remove() {
   selection = -1;
   changed();
 }
+function keepInside(m, p = active()) {
+  const [W, H] = rotation(p, m) % 180 ? [p.h, p.w] : [p.w, p.h];
+  if (m.img !== undefined) {
+    const scale = Math.min(1, W / Math.abs(m.w), H / Math.abs(m.h));
+    m.w *= scale;
+    m.h *= scale;
+  }
+  const [x, y, w, h] = rect(m);
+  const dx = Math.max(0, Math.min(W - w, x)) - x,
+    dy = Math.max(0, Math.min(H - h, y)) - y;
+  m.x += dx;
+  m.y += dy;
+  if (m.points) m.points = m.points.map(([a, b]) => [a + dx, b + dy]);
+}
 function commit(m, replace = -1) {
+  if (m.kind === "Text" || m.img !== undefined) keepInside(m);
   save();
   if (m.kind === "Crop")
     active().marks = active().marks.filter((a) => a.kind !== "Crop");
@@ -876,6 +929,12 @@ function textBox(m, i = -1) {
   $("color").value = m.color;
   $("words").focus();
   $("words").select();
+  $("words").onkeydown = (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+      e.preventDefault();
+      $("foot").firstChild.click();
+    }
+  };
 }
 async function editAt(m) {
   let p = active(),
@@ -987,7 +1046,7 @@ function point(e) {
   ];
 }
 layer.onpointerdown = (e) => {
-  if (!loaded || !e.isPrimary || e.button !== 0) return;
+  if (start || !loaded || !e.isPrimary || e.button !== 0) return;
   let [x, y] = point(e),
     p = active();
   let m = {
@@ -1042,6 +1101,7 @@ layer.onpointermove = (e) => {
       m.y = top;
       m.w = Math.max(5, w + u - a);
       m.h = m.img !== undefined ? (m.w * h) / w : Math.max(5, h + v - b);
+      keepInside(m);
       draw();
       return;
     }
@@ -1049,6 +1109,7 @@ layer.onpointermove = (e) => {
     m.y = prev.y + v - b;
     if (m.points)
       m.points = prev.points.map(([i, j]) => [i + u - a, j + v - b]);
+    keepInside(m);
   } else if (draft) {
     let m = draft;
     m.w = x - start[0];
@@ -1069,6 +1130,7 @@ layer.onpointermove = (e) => {
 };
 layer.onpointerup = (e) => {
   if (!start || !e.isPrimary) return;
+  layer.onpointermove(e);
   const [x, y] = point(e),
     m = draft;
   draft = null;
@@ -1092,7 +1154,8 @@ layer.onpointerup = (e) => {
   }
   start = null;
 };
-layer.onpointercancel = () => {
+layer.onlostpointercapture = layer.onpointercancel = () => {
+  if (!start) return;
   if (start && tool === "Select") pages = old.pages;
   start = null;
   draft = null;
@@ -1111,7 +1174,7 @@ function range(s) {
     if (!r.length) throw Error("No matching pages.");
     return r;
   }
-  if (!s.trim()) return pages.map((_, i) => i);
+  if (!s.trim() || /^all$/i.test(s.trim())) return pages.map((_, i) => i);
   for (let token of s.split(",")) {
     let m = token.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
     if (!m) throw Error("Use page numbers or ranges like 1, 3-5.");
@@ -1267,12 +1330,12 @@ function download(data, name) {
 function exportBox() {
   modal(
     "Export a copy",
-    '<label>File name<input id="name"></label><label>Format<select id="format"><option value="pdf">PDF document</option><option value="split">Separate PDFs · ZIP</option><option value="png">PNG images</option><option value="jpg">JPEG images</option><option value="docx">Word · original text</option><option value="xlsx">Excel · original text rows</option><option value="pptx">PowerPoint · visual slides</option></select></label><label>Pages<input id="range" placeholder="All, 1, 3-5, odd or even"></label><label>Quality<select id="mode"><option value="standard">Original quality</option><option value="flat">Flatten · image only</option><option value="small">Compress · lower resolution JPEG</option></select></label><label>Watermark<input placeholder="Optional" id="water"></label><div class="row"><input type="checkbox" id="numbers"><label for="numbers">Add page numbers</label></div><div id="protection"><div class="row"><input type="checkbox" id="secure"><label for="secure">Protect PDF with a password</label></div><div id="passfields" hidden><input id="pass1" type="password" placeholder="Password (8+ characters)" autocomplete="new-password"><input id="pass2" type="password" placeholder="Repeat password" autocomplete="new-password"></div></div><p id="note"></p>',
+    '<label>File name<input id="name"></label><label>Format<select id="format"><option value="pdf">PDF document</option><option value="split">Separate PDFs · ZIP</option><option value="png">PNG images</option><option value="jpg">JPEG images</option><option value="docx">Word · original text</option><option value="xlsx">Excel · original text rows</option><option value="pptx">PowerPoint · visual slides</option></select></label><label>Pages<input id="range" placeholder="All pages or a range like 1, 3-5" aria-describedby="rangeInfo"></label><div id="presets" role="group" aria-label="Page selection"></div><output id="rangeInfo" role="status"></output><label>Quality<select id="mode"><option value="standard">Original quality</option><option value="flat">Flatten · image only</option><option value="small">Compress · lower resolution JPEG</option></select></label><label>Watermark<input placeholder="Optional" id="water"></label><div class="row"><input type="checkbox" id="numbers"><label for="numbers">Add page numbers</label></div><div id="protection"><div class="row"><input type="checkbox" id="secure"><label for="secure">Protect PDF with a password</label></div><div id="passfields" hidden><input id="pass1" type="password" placeholder="Password (8+ characters)" autocomplete="new-password"><input id="pass2" type="password" placeholder="Repeat password" autocomplete="new-password"></div></div><p id="note"></p>',
     "Save copy",
     () => {
       let ids;
       try {
-        ids = range($("range").value.replace(/^all$/i, ""));
+        ids = range($("range").value);
         if (
           $("secure").checked &&
           ($("pass1").value.length < 8 || $("pass1").value !== $("pass2").value)
@@ -1284,10 +1347,15 @@ function exportBox() {
         $("note").textContent = e.message;
         return;
       }
-      const name =
+      let name =
         $("name")
           .value.trim()
-          .replace(/[\\/:*?"<>|]/g, "-") || "Edited";
+          .replace(/[\\/:*?"<>|]/g, "-")
+          .replace(/\.(pdf|docx|xlsx|pptx|zip|png|jpe?g)$/i, "")
+          .slice(0, 160)
+          .replace(/[. ]+$/, "") || "Edited";
+      if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(name))
+        name = "_" + name;
       const opt = {
         format: $("format").value,
         mode: $("mode").value,
@@ -1315,7 +1383,7 @@ function exportBox() {
         )
           dirty = false;
         tell(
-          "Saved " +
+          "Download started · " +
             (data.byteLength > 1048576
               ? (data.byteLength / 1048576).toFixed(1) + " MB"
               : Math.ceil(data.byteLength / 1024) + " KB") +
@@ -1368,45 +1436,123 @@ function exportBox() {
           ? "Replaced text and crops flatten affected pages. Other pages keep original content. Interactive forms and digital signatures may break."
           : "Flattening removes selectable text, interactive elements and source metadata. Compression can increase size for text PDFs.";
   }
+  function countPages() {
+    const input = $("range"),
+      info = $("rangeInfo");
+    for (const b of $("presets").children)
+      b.setAttribute(
+        "aria-pressed",
+        (input.value.trim().toLowerCase() || "all") === b.value,
+      );
+    try {
+      const ids = range(input.value);
+      info.textContent =
+        ids.length + (ids.length === 1 ? " page" : " pages") + " selected";
+      input.removeAttribute("aria-invalid");
+      $("foot").firstChild.disabled = false;
+    } catch (err) {
+      info.textContent = err.message;
+      input.setAttribute("aria-invalid", "true");
+      $("foot").firstChild.disabled = true;
+    }
+  }
+  for (const [label, value] of [
+    ["All", "all"],
+    ["Current", String(index + 1)],
+    ["Odd", "odd"],
+    ["Even", "even"],
+  ]) {
+    const b = button(
+      "presets",
+      "",
+      label,
+      () => {
+        $("range").value = value === "all" ? "" : value;
+        countPages();
+      },
+      true,
+    );
+    b.value = value;
+    if (value === "even" && pages.length === 1) b.disabled = true;
+  }
+  $("range").oninput = countPages;
+  countPages();
   $("format").onchange = $("mode").onchange = note;
   note();
 }
 bind("export", "Download", "Export", exportBox, true);
 bind("search", "Search", "Find text", () => {
+  let run = 0;
   modal(
-    "Find in original text",
-    '<input id="query" type="search" placeholder="Search PDF"><p>Searches source pages before edits, including covered text.</p><div id="results"></div>',
+    "Find text",
+    '<input id="query" aria-label="Find text" type="search" placeholder="Search PDF"><p id="searchInfo" role="status">Searches original and added text. Skips pages with redactions, crops or replacements.</p><div id="results"></div>',
     "Search",
     async () => {
-      let q = $("query").value.toLowerCase(),
-        results = $("results");
+      const ticket = ++run,
+        q = $("query").value.trim().toLowerCase(),
+        results = $("results"),
+        info = $("searchInfo");
+      const stale = () =>
+        ticket !== run || !results.isConnected || !$("modal").open;
       results.replaceChildren();
+      info.textContent = q ? "Searching…" : "Enter a word or phrase.";
       if (!q) return;
-      for (let [n, p] of pages.entries()) {
-        let txt = (await (await sourcePage(p)).getTextContent()).items
-            .map((a) => a.str)
-            .join(" "),
-          i = txt.toLowerCase().indexOf(q);
-        if (i < 0) continue;
-        let b = button(
-          "results",
-          "FileText",
-          "Page " + (n + 1),
-          () => {
-            close();
-            go(n);
-          },
-          true,
-        );
-        b.append(
-          document.createTextNode(
-            " · " + txt.slice(Math.max(0, i - 12), i + 35),
-          ),
-        );
+      let skipped = 0;
+      for (const [n, p] of pages.entries()) {
+        if (stale()) return;
+        if (p.marks.some((m) => ["Redact", "Crop", "Edit"].includes(m.kind))) {
+          skipped++;
+          continue;
+        }
+        try {
+          const content = await (await sourcePage(p)).getTextContent();
+          if (stale()) return;
+          const txt = [
+            ...content.items.map((a) => a.str),
+            ...p.marks.map((m) => m.text),
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .replace(/\s+/g, " ");
+          const i = txt.toLowerCase().indexOf(q);
+          if (i < 0) continue;
+          const b = button(
+            "results",
+            "FileText",
+            "Page " + (n + 1),
+            () => {
+              close();
+              go(n);
+            },
+            true,
+          );
+          b.append(
+            document.createTextNode(
+              " · " + txt.slice(Math.max(0, i - 12), i + 35),
+            ),
+          );
+        } catch {
+          skipped++;
+        }
       }
-      if (!results.children.length) results.textContent = "No matches";
+      if (stale()) return;
+      const count = results.children.length;
+      info.textContent =
+        (count
+          ? count + (count === 1 ? " matching page" : " matching pages")
+          : "No matches") +
+        (skipped
+          ? " · " +
+            skipped +
+            " skipped to avoid showing hidden or unreadable text."
+          : "");
     },
   );
+  $("query").oninput = () => {
+    run++;
+    $("results").replaceChildren();
+    $("searchInfo").textContent = "Press Enter to search.";
+  };
   $("query").onkeydown = (e) => {
     if (e.key === "Enter") $("foot").firstChild.click();
   };
@@ -1416,6 +1562,8 @@ function reset() {
   if (dirty && !confirm("Close this document? Unsaved edits will be lost."))
     return;
   dirty = false;
+  if (location.hash)
+    window.history.replaceState(null, "", location.href.split("#")[0]);
   location.reload();
 }
 bind("more", "Ellipsis", "Document menu", () => {
@@ -1430,7 +1578,7 @@ bind("more", "Ellipsis", "Document menu", () => {
     ["FilePlus2", "Insert blank page", () => job(blank)],
     ["RotateCw", "Rotate page", rotate],
     ["Download", "Split, compress or convert", exportBox],
-    ["Search", "Find original text", () => $("search").click()],
+    ["Search", "Find text", () => $("search").click()],
     ["FileDown", "Extract original text", () => job(extract)],
     ["Settings2", "Help & shortcuts", help],
     ["X", "Close document", reset],
@@ -1449,7 +1597,7 @@ bind("more", "Ellipsis", "Document menu", () => {
 function help() {
   modal(
     "Using Leafdesk",
-    "<p>Open several files to merge them. Use the sidebar to move, rotate, duplicate or delete a page. Select a mark to move or remove it.</p><p>Text adds new words. Edit replaces a horizontal text run on white and flattens the page. Use OCR for English scans. For sensitive content use Redact, then inspect the exported copy.</p><p>⌘ / Ctrl + Z to undo, Shift + Z with the same modifier to redo. Use ⌘ / Ctrl + S to export and ⌘ / Ctrl + F to find text.</p><p>Changes live in this tab only. Export before closing. Reopening an export won’t restore editable marks.</p><p>Leafdesk 0.3 · MIT license · Offline</p>",
+    "<p>Open several files to merge them. Use the sidebar to move, rotate, duplicate or delete a page. Select a mark to move or remove it.</p><p>Text adds new words. Edit replaces a horizontal text run on white and flattens the page. Use OCR for English scans. For sensitive content use Redact, then inspect the exported copy.</p><p>⌘ / Ctrl + Z to undo, Shift + Z with the same modifier to redo. Use ⌘ / Ctrl + S to export and ⌘ / Ctrl + F to find text.</p><p>Changes live in this tab only. Export before closing. Reopening an export won’t restore editable marks.</p><p>Use arrow keys to move a selected mark, or Shift and arrows for larger steps. Apply text with Ctrl or ⌘ and Enter.</p><p>Leafdesk 0.3.1 · MIT license · Offline</p>",
   );
 }
 document.onkeydown = (e) => {
@@ -1460,6 +1608,28 @@ document.onkeydown = (e) => {
     ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)
   )
     return;
+  if (start) {
+    if (e.key === "Escape") layer.onpointercancel();
+    if (e.ctrlKey || e.metaKey || e.key.startsWith("Arrow")) e.preventDefault();
+    return;
+  }
+  const selected = active().marks[selection];
+  if (selected && e.key.startsWith("Arrow") && !e.metaKey && !e.ctrlKey) {
+    e.preventDefault();
+    const step = e.shiftKey ? 10 : 1;
+    const dx = step * ((e.key === "ArrowRight") - (e.key === "ArrowLeft")),
+      dy = step * ((e.key === "ArrowDown") - (e.key === "ArrowUp"));
+    const [x, y] = local(active(), selected, 0, 0),
+      [a, b] = local(active(), selected, dx, dy);
+    if (!e.repeat) save();
+    selected.x += a - x;
+    selected.y += b - y;
+    if (selected.points)
+      selected.points = selected.points.map(([u, v]) => [u + a - x, v + b - y]);
+    keepInside(selected);
+    changed();
+    return;
+  }
   if (e.metaKey || e.ctrlKey) {
     let k = {
       z: e.shiftKey ? "redo" : "undo",
