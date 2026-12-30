@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="author" content="Serghei Topal" />
+    <meta name="last-modified-by" content="Serghei Topal" />
+    <meta
+      name="description"
+      content="A free PDF editor for Windows, macOS and the web. Merge, redact, sign, compare, convert and read scans on your device."
+    />
+    <title>Leafdesk · Free PDF editor</title>
+    <link rel="icon" href="icon.svg" />
+    <link rel="manifest" href="app.webmanifest" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #141f36;
+        background:
+          radial-gradient(ellipse at 45% 28%, #fff 4%, transparent 67%),
+          linear-gradient(130deg, #d9ebff, #f6f9ff 60%, #e0e9ff);
+        font:
+          16px -apple-system,
+          BlinkMacSystemFont,
+          "Helvetica Neue",
+          Arial,
+          sans-serif;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header,
+      footer,
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      header,
+      footer {
+        width: min(1110px, 91vw);
+        margin: 0 auto;
+        padding: 24px 0;
+      }
+      header {
+        font-weight: 650;
+        font-size: 23px;
+        letter-spacing: -0.8px;
+      }
+      header a,
+      footer a {
+        margin-left: auto;
+        font-size: 14px;
+        letter-spacing: 0;
+        font-weight: 500;
+      }
+      a {
+        color: #0065d6;
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 1fr 0.95fr;
+        align-items: center;
+        gap: 5%;
+        width: min(1090px, 90vw);
+        margin: auto;
+        padding: 55px 0;
+      }
+      h1 {
+        font-size: clamp(46px, 6.1vw, 83px);
+        letter-spacing: -0.063em;
+        line-height: 1.04;
+        margin: 16px 0 23px;
+      }
+      h1 span {
+        color: #0872e8;
+      }
+      p {
+        color: #52617a;
+        line-height: 1.52;
+        font-size: 18px;
+        max-width: 455px;
+      }
+      small,
+      footer,
+      details {
+        color: #586782;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .row {
+        margin: 29px 0 14px;
+        flex-wrap: wrap;
+      }
+      .row a {
+        background: #ffffffda;
+        border: 1px solid #16376d17;
+        box-shadow: 0 6px 15px #1a528411;
+        padding: 15px 23px;
+        color: #0b5ece;
+        font-size: 16px;
+        font-weight: 550;
+        border-radius: 28px;
+        display: inline-flex;
+        gap: 9px;
+        justify-content: center;
+      }
+      .row a:first-child {
+        color: white;
+        background: #0672ee;
+      }
+      .row a:hover {
+        transform: translateY(-1px);
+        text-decoration: none;
+      }
+      details {
+        margin-top: 20px;
+        max-width: 445px;
+      }
+      summary {
+        cursor: pointer;
+        color: #1266be;
+      }
+      details p {
+        font-size: 15px;
+      }
+      figure {
+        position: relative;
+        margin: 0 auto;
+        width: 80%;
+        background: white;
+        padding: 8% 7% 12%;
+        border-radius: 16px;
+        box-shadow:
+          0 36px 80px #13378626,
+          0 4px 12px #19345210;
+        transform: rotate(5deg);
+        color: #152f4c;
+      }
+      figure b {
+        font: normal clamp(30px, 4vw, 48px) Georgia;
+        letter-spacing: -1.6px;
+      }
+      figure div {
+        font-weight: 600;
+        letter-spacing: 2px;
+        font-size: 10px;
+        margin-bottom: 12%;
+      }
+      figure svg {
+        width: 100%;
+        margin: 7% 0;
+        border-radius: 7px;
+      }
+      figure:after {
+        content: "";
+        display: block;
+        height: 35px;
+        background: repeating-linear-gradient(
+          #dae3f0 0 4px,
+          transparent 4px 13px
+        );
+        clip-path: polygon(0 0, 100% 0, 100% 60%, 60% 60%, 60% 100%, 0 100%);
+      }
+      figure span {
+        position: absolute;
+        left: -9%;
+        bottom: 3%;
+        transform: rotate(-5deg);
+        font-size: 15px;
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        border: 1px solid #fff;
+        background: #ffffffec;
+        box-shadow: 0 8px 26px #17396030;
+        border-radius: 25px;
+        padding: 12px 19px;
+        color: #1466c7;
+      }
+      figure i {
+        position: absolute;
+        right: -5%;
+        bottom: 11%;
+        font: italic 36px cursive;
+        transform: rotate(-16deg);
+        color: #1466c7;
+      }
+      @media (max-width: 770px) {
+        main {
+          grid-template-columns: 1fr;
+          text-align: center;
+          padding: 30px 0;
+        }
+        figure {
+          display: none;
+        }
+        p,
+        details {
+          margin-inline: auto;
+        }
+        .row {
+          justify-content: center;
+        }
+        header,
+        footer {
+          padding: 18px 0;
+        }
+        footer {
+          font-size: 12px;
+        }
+        .row a {
+          font-size: 15px;
+          padding: 13px 15px;
+        }
+        h1 {
+          font-size: clamp(42px, 10vw, 62px);
+        }
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: radial-gradient(ellipse at top, #243856, #101523);
+          color: #f6faff;
+        }
+        p,
+        small,
+        footer {
+          color: #c8d3e6;
+        }
+        a,
+        h1 span,
+        summary {
+          color: #6fb4ff;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <img src="icon.svg" width="40" alt="" />Leafdesk<a
+        href="https://github.com/antivuze/Leafdesk"
+        >GitHub ↗</a
+      >
+    </header>
+    <main>
+      <section>
+        <small>FREE &nbsp; / &nbsp; OPEN SOURCE &nbsp; / &nbsp; 0.3</small>
+        <h1>Your PDFs.<br /><span>On your device.</span></h1>
+        <p>
+          Merge files, fill forms, sign a contract or read a scan. Leafdesk
+          processes your documents in your browser without uploading them.
+        </p>
+        <div class="row">
+          <a href="./Leafdesk.html">Open editor →</a
+          ><a href="./Leafdesk.html" download="Leafdesk.html">Download ↓</a>
+        </div>
+        <small>Windows and macOS · One offline HTML file · No account</small>
+        <details>
+          <summary>How to use it offline</summary>
+          <p>
+            Download Leafdesk.html and double-click the file to open it in a
+            current desktop browser. Keep it in a folder you can find. You can
+            also install the online editor as a web app in browsers that offer
+            installation.
+          </p>
+          <p>
+            Try the sample before opening your own document. Export your work
+            before closing the editor.
+          </p>
+        </details>
+      </section>
+      <figure aria-hidden="true">
+        <div>FIELD NOTES &nbsp; / &nbsp; 01</div>
+        <b>Pacific coast</b
+        ><svg viewBox="0 0 170 100">
+          <defs>
+            <linearGradient id="sky" x2="0" y2="1">
+              <stop stop-color="#90c4f4" />
+              <stop offset="1" stop-color="#fff4dd" />
+            </linearGradient>
+          </defs>
+          <rect width="170" height="100" fill="url(#sky)" />
+          <circle cx="119" cy="36" r="18" fill="#fff5ce" />
+          <path fill="#749fc5" d="M0 26 Q35 32 88 64L170 49V100H0" />
+          <path fill="#3676a7" d="M170 29Q130 44 102 59T0 75V100H170" />
+          <path fill="#80d5ed" d="M0 67H170V100H0" />
+          <path
+            fill="#125284"
+            d="M0 43L46 58L78 80L0 92M170 63L129 73L114 79L170 84"
+          />
+          <path
+            fill="#093b64"
+            d="M170 78Q128 80 91 100H170M0 68L46 89L56 100H0"
+          />
+          <path
+            stroke="white"
+            opacity=".8"
+            d="M82 74h31m-17-4h25m-41 13h19m-39 6h27"
+          /></svg
+        ><span>✓ &nbsp; Signed</span><i>Alex</i>
+      </figure>
+    </main>
+    <footer>
+      MIT license · Serghei Topal<a href="./Leafdesk.html#sample"
+        >Try a sample PDF →</a
+      >
+    </footer>
+  </body>
+</html>

@@ -44,7 +44,7 @@ async function job(task) {
   try {
     await task();
   } catch (e) {
-    console.error(e);
+    console.error(e.name);
     tell(e.message || "Unable to process this document.");
   } finally {
     $("busy").hidden = true;
@@ -139,9 +139,28 @@ async function add(bytes) {
 async function append(files, name) {
   let added = [];
   for (const f of files) {
-    if (/\.pdf$/i.test(f.name) || f.type === "application/pdf")
-      added.push(...(await add(new Uint8Array(await f.arrayBuffer()))));
-    else {
+    if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") {
+      let raw = new Uint8Array(await f.arrayBuffer());
+      try {
+        added.push(...(await add(raw)));
+      } catch (error) {
+        if (/encrypted|password/i.test(error.message)) {
+          const pw = await requestPassword();
+          if (!pw) throw Error("Opening cancelled.");
+          added.push(
+            ...(await add(
+              await processPDF(raw, ["--password=" + pw, "--decrypt"]),
+            )),
+          );
+        } else {
+          const fixed = await processPDF(raw, ["--object-streams=generate"]);
+          added.push(...(await add(fixed)));
+          tell("Recovered a damaged PDF. Check all pages before saving.");
+        }
+      }
+    } else if (/\.(docx|xlsx|pptx|txt|csv|html?)$/i.test(f.name)) {
+      added.push(...(await importText(f)));
+    } else {
       let img = await imageFile(f),
         c = canvas(img.width, img.height);
       c.getContext("2d").drawImage(img, 0, 0);
@@ -157,6 +176,7 @@ async function append(files, name) {
   }
   if (!added.length) throw Error("No pages found.");
   insert(added, name || files[0].name.replace(/\.[^.]*$/, ""), pages.length);
+  if (files.length > 1 || !/\.pdf$/i.test(files[0].name)) dirty = true;
 }
 function insert(items, name, pos) {
   if (pages.length) save();
@@ -264,7 +284,39 @@ $("files").onchange = (e) => {
   pendingAction = "";
   if (files.length)
     job(async () => {
+      if (action === "Repair") {
+        if (files.length !== 1 || !/\.pdf$/i.test(files[0].name))
+          throw Error("Choose one PDF to repair.");
+        const fixed = await processPDF(
+          new Uint8Array(await files[0].arrayBuffer()),
+          ["--object-streams=generate"],
+        );
+        insert(await add(fixed), "Recovered", pages.length);
+        dirty = true;
+        return tell("Rebuilt PDF structure. Inspect the pages before export.");
+      }
       await append(files);
+      if (action === "OCR") return ocrDialog();
+      if (action === "Compare") return compareDialog();
+      if (action === "Protect") {
+        exportBox();
+        $("secure").click();
+        return;
+      }
+      if (["docx", "xlsx", "pptx", "jpg"].includes(action)) {
+        exportBox();
+        $("format").value = action;
+        $("format").onchange();
+        return;
+      }
+      if (action === "Forms") return forms();
+      if (action === "Redact") return choose("Redact");
+      if (action === "Arrange") return organize();
+      if (action === "Watermark") {
+        exportBox();
+        $("water").focus();
+        return;
+      }
       if (action === "Sign") signature();
       if (action === "Merge")
         tell(
@@ -290,7 +342,8 @@ document.ondrop = (e) => {
   e.preventDefault();
   document.body.classList.remove("drag");
   let files = [...e.dataTransfer.files];
-  if (files.length && !$("modal").open) job(() => append(files));
+  if (files.length && !$("modal").open && $("busy").hidden)
+    job(() => append(files));
 };
 $("shade").onclick = () => $("panel").click();
 function go(i) {
@@ -301,7 +354,15 @@ function go(i) {
 }
 bind("next", "ChevronRight", "Next page", () => go(index + 1));
 bind("prev", "ChevronLeft", "Previous page", () => go(index - 1));
-$("current").onchange = (e) => go(Math.round(+e.target.value) - 1);
+$("current").onchange = (e) => {
+  const n = Number(e.target.value);
+  if (!Number.isInteger(n) || n < 1 || n > pages.length) {
+    e.target.value = index + 1;
+    tell("Choose a page from 1 to " + pages.length);
+    return;
+  }
+  go(n - 1);
+};
 bind("minus", "Minus", "Zoom out", () => {
   zoom = Math.max(0.4, zoom - 0.2);
   fit();
@@ -1043,17 +1104,25 @@ layer.ondblclick = () => {
 };
 function range(s) {
   const out = [];
+  if (/^(even|odd)$/i.test(s.trim())) {
+    let r = pages
+      .map((_, i) => i)
+      .filter((i) => i % 2 === Number(s.trim().toLowerCase() === "even"));
+    if (!r.length) throw Error("No matching pages.");
+    return r;
+  }
   if (!s.trim()) return pages.map((_, i) => i);
   for (let token of s.split(",")) {
     let m = token.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
     if (!m) throw Error("Use page numbers or ranges like 1, 3-5.");
     let a = +m[1],
       b = +(m[2] || m[1]);
-    if (a < 1 || b < a || b > pages.length)
+    if (Math.min(a, b) < 1 || Math.max(a, b) > pages.length)
       throw Error("Check the page range.");
-    for (let i = a; i <= b; i++) {
+    for (let i = a; ; i += a < b ? 1 : -1) {
       if (out.length >= 5000) throw Error("Select fewer pages.");
       out.push(i - 1);
+      if (i === b) break;
     }
   }
   return out;
@@ -1106,6 +1175,8 @@ const bytes = (c, type = "image/png", q = 0.88) =>
     ),
   );
 async function output(ids, opt) {
+  if (["docx", "xlsx", "pptx"].includes(opt.format))
+    return [await officeExport(ids, opt), opt.format];
   let out = await PDFDocument.create({ updateMetadata: false }),
     zip = {},
     split = opt.format === "split",
@@ -1196,12 +1267,19 @@ function download(data, name) {
 function exportBox() {
   modal(
     "Export a copy",
-    '<label>File name<input id="name"></label><label>Format<select id="format"><option value="pdf">PDF document</option><option value="split">Separate PDFs · ZIP</option><option value="png">PNG images</option><option value="jpg">JPEG images</option></select></label><label>Pages<input id="range" placeholder="All pages or 1, 3-5"></label><label>Quality<select id="mode"><option value="standard">Original quality</option><option value="flat">Flatten · image only</option><option value="small">Compress · lower resolution JPEG</option></select></label><label>Watermark<input placeholder="Optional" id="water"></label><div class="row"><input type="checkbox" id="numbers"><label for="numbers">Add page numbers</label></div><p id="note"></p>',
+    '<label>File name<input id="name"></label><label>Format<select id="format"><option value="pdf">PDF document</option><option value="split">Separate PDFs · ZIP</option><option value="png">PNG images</option><option value="jpg">JPEG images</option><option value="docx">Word · original text</option><option value="xlsx">Excel · original text rows</option><option value="pptx">PowerPoint · visual slides</option></select></label><label>Pages<input id="range" placeholder="All, 1, 3-5, odd or even"></label><label>Quality<select id="mode"><option value="standard">Original quality</option><option value="flat">Flatten · image only</option><option value="small">Compress · lower resolution JPEG</option></select></label><label>Watermark<input placeholder="Optional" id="water"></label><div class="row"><input type="checkbox" id="numbers"><label for="numbers">Add page numbers</label></div><div id="protection"><div class="row"><input type="checkbox" id="secure"><label for="secure">Protect PDF with a password</label></div><div id="passfields" hidden><input id="pass1" type="password" placeholder="Password (8+ characters)" autocomplete="new-password"><input id="pass2" type="password" placeholder="Repeat password" autocomplete="new-password"></div></div><p id="note"></p>',
     "Save copy",
     () => {
       let ids;
       try {
-        ids = range($("range").value);
+        ids = range($("range").value.replace(/^all$/i, ""));
+        if (
+          $("secure").checked &&
+          ($("pass1").value.length < 8 || $("pass1").value !== $("pass2").value)
+        )
+          throw Error(
+            "Use at least eight characters and enter the same password twice.",
+          );
       } catch (e) {
         $("note").textContent = e.message;
         return;
@@ -1216,10 +1294,26 @@ function exportBox() {
         numbers: $("numbers").checked,
         water: $("water").value.trim(),
       };
+      const password = $("secure").checked ? $("pass1").value : "";
+      $("pass1").value = $("pass2").value = "";
       close();
       job(async () => {
         let [data, ext] = await output(ids, opt);
+        if (password)
+          data = await processPDF(data, [
+            "--encrypt",
+            password,
+            password,
+            "256",
+            "--",
+          ]);
         download(data, name + "." + ext);
+        if (
+          ext === "pdf" &&
+          ids.length === pages.length &&
+          ids.every((n, i) => n === i)
+        )
+          dirty = false;
         tell(
           "Saved " +
             (data.byteLength > 1048576
@@ -1233,7 +1327,37 @@ function exportBox() {
     },
   );
   $("name").value = filename + " edited";
+  $("modal").addEventListener(
+    "close",
+    () => {
+      for (const id of ["pass1", "pass2"]) if ($(id)) $(id).value = "";
+    },
+    { once: true },
+  );
+  $("secure").onchange = () => {
+    $("passfields").hidden = !$("secure").checked;
+    if ($("secure").checked) $("pass1").focus();
+  };
   function note() {
+    const fmt = $("format").value,
+      textOnly = ["docx", "xlsx"].includes(fmt);
+    $("protection").hidden = fmt !== "pdf";
+    if (fmt !== "pdf") {
+      $("secure").checked = false;
+      $("secure").onchange();
+    }
+    $("mode").parentElement.hidden = textOnly || fmt === "pptx";
+    $("water").parentElement.hidden = $("numbers").parentElement.hidden =
+      textOnly;
+    if (textOnly) {
+      $("note").textContent =
+        "Exports original selectable text only. Added marks and formatting are omitted. Use OCR for scans. Unavailable after redaction, crop or replacement.";
+      return;
+    }
+    if (fmt === "pptx") {
+      $("note").textContent = "Each slide is an image of the edited page.";
+      return;
+    }
     let pics = ["png", "jpg"].includes($("format").value),
       redacted = pages.some((p) => p.marks.some((m) => m.kind === "Redact"));
     $("note").textContent = redacted
@@ -1291,11 +1415,16 @@ bind("search", "Search", "Find text", () => {
 function reset() {
   if (dirty && !confirm("Close this document? Unsaved edits will be lost."))
     return;
+  dirty = false;
   location.reload();
 }
 bind("more", "Ellipsis", "Document menu", () => {
   modal("Document", "");
   for (let [icon, label, fn] of [
+    ["LayoutGrid", "Organize pages", organize],
+    ["ScanLine", "Recognize text (OCR)", ocrDialog],
+    ["ArrowLeftRight", "Compare pages", compareDialog],
+    ["Camera", "Scan or add a photo", () => $("scan").click()],
     ["FileText", "Fill PDF form", () => job(forms)],
     ["Files", "Merge files", () => pickFiles()],
     ["FilePlus2", "Insert blank page", () => job(blank)],
@@ -1320,12 +1449,13 @@ bind("more", "Ellipsis", "Document menu", () => {
 function help() {
   modal(
     "Using Leafdesk",
-    "<p>Open several files to merge them. Use the sidebar to move, rotate, duplicate or delete a page. Select a mark to move or remove it.</p><p>Text adds new words. Edit replaces a horizontal text run on white and flattens the page. Scans require manual markup. For sensitive content use Redact, then inspect the exported copy.</p><p>⌘ / Ctrl + Z to undo, Shift + Z with the same modifier to redo. Use ⌘ / Ctrl + S to export and ⌘ / Ctrl + F to find text.</p><p>Changes live in this tab only. Export before closing. Reopening an export won’t restore editable marks.</p><p>Leafdesk 0.2 · MIT license · Offline</p>",
+    "<p>Open several files to merge them. Use the sidebar to move, rotate, duplicate or delete a page. Select a mark to move or remove it.</p><p>Text adds new words. Edit replaces a horizontal text run on white and flattens the page. Use OCR for English scans. For sensitive content use Redact, then inspect the exported copy.</p><p>⌘ / Ctrl + Z to undo, Shift + Z with the same modifier to redo. Use ⌘ / Ctrl + S to export and ⌘ / Ctrl + F to find text.</p><p>Changes live in this tab only. Export before closing. Reopening an export won’t restore editable marks.</p><p>Leafdesk 0.3 · MIT license · Offline</p>",
   );
 }
 document.onkeydown = (e) => {
   if (
     !pages.length ||
+    !$("busy").hidden ||
     $("modal").open ||
     ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)
   )

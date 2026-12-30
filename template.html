@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="author" content="Serghei Topal"><meta name="last-modified-by" content="Serghei Topal">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; img-src blob: data:; style-src 'unsafe-inline'; font-src blob: data:; connect-src 'none'">
-<title>Leafdesk · PDF editor</title><style>/*STYLE*/</style></head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob: 'self'; manifest-src 'self';; img-src blob: data:; style-src 'unsafe-inline'; font-src blob: data:; connect-src 'self'">
+<meta name="theme-color" content="#1677ea"><title>Leafdesk · PDF editor</title><style>/*STYLE*/</style></head>
 <body>
-<header><button id="panel" hidden></button><b class="brand"><i></i>Leafdesk</b><span id="title"></span><div class="grow"></div><button id="theme"></button><div class="row" id="actions" hidden><button id="undo"></button><button id="redo"></button><button id="search"></button><button id="more"></button><button class="blue" id="export"></button></div></header>
+<header><button id="panel" hidden></button><b class="brand"><i></i>Leafdesk</b><span id="title"></span><div class="grow"></div><button id="getApp" hidden></button><button id="theme"></button><div class="row" id="actions" hidden><button id="undo"></button><button id="redo"></button><button id="search"></button><button id="more"></button><button class="blue" id="export"></button></div></header>
 <main id="home">
 <div class="welcome">
 <div class="art" aria-hidden="true"><div class="sheet back"></div><div class="sheet mid"></div><div class="sheet front"><strong>Pacific</strong><small>FIELD NOTES &nbsp; / &nbsp; 01</small>
@@ -13,13 +13,13 @@
 <div class="lines"></div></div><div class="pen"></div></div>
 <h1>Edit your PDF.</h1><p>Drop a PDF or image here, or choose a file.</p>
 <div class="row center"><button id="open" class="blue" disabled>Loading…</button><button id="blank" class="glass"></button></div>
-<div id="quick"></div><button id="sample" class="link">Explore a sample PDF →</button></div>
+<div id="quick"></div><div class="row center"><button id="catalog"></button><button id="sample" class="link">Try a sample →</button></div></div>
 <footer id="privacy"></footer></main>
 <section id="editor" hidden><button id="shade" aria-label="Dismiss pages"></button><aside><div class="row"><strong>Pages</strong><span id="count"></span><div class="grow"></div><button id="append"></button><button id="insert"></button></div><div id="thumbs" aria-label="Document pages"></div><div class="row center" id="organize"></div></aside>
 <article><div class="dock glass"><nav aria-label="Editing tools" id="tools"></nav><button id="allTools"></button></div><div id="props" class="row center"></div><div id="view"><div id="paper"><canvas id="page"></canvas><canvas id="layer"></canvas></div></div>
 <div class="row center" id="bottom"><button id="prev"></button><input id="current" type="number" aria-label="Page number" min="1"><span id="total"></span><button id="next"></button><em></em><button id="minus"></button><button id="fit"></button><button id="plus"></button></div>
 </article></section>
-<input type="file" id="files" multiple accept=".pdf,.png,.jpg,.jpeg,.webp" hidden><input type="file" id="picture" accept="image/png,image/jpeg,image/webp" hidden>
+<input type="file" id="files" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.pptx,.xlsx,.txt,.csv,.html,.htm" hidden><input type="file" id="scan" accept="image/*" capture="environment" hidden><input type="file" id="picture" accept="image/png,image/jpeg,image/webp" hidden>
 <dialog id="modal" aria-labelledby="dialogTitle"><div class="row"><h2 id="dialogTitle"></h2><div class="grow"></div><button id="close"></button></div><div id="fields"></div><div id="foot"></div></dialog>
 <div id="toast" role="status" hidden></div><div id="busy" hidden></div>
 <!--CODE--></body></html>

@@ -1034,3 +1034,111 @@ nav button:is(:nth-child(4), :nth-child(9), :nth-child(11)):before {
     max-width: 290px;
   }
 }
+#catalogGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+#fields #catalogGrid button {
+  flex-direction: column;
+  gap: 6px;
+  justify-content: center;
+  min-height: 63px;
+  font-size: 13px;
+  border-radius: 15px;
+  background: var(--hover);
+}
+#catalogGrid svg {
+  color: var(--blue);
+  height: 21px;
+  width: 21px;
+}
+#fields #catalogGrid button:hover {
+  background: var(--active);
+}
+#catalog,
+#sample {
+  color: var(--blue);
+  margin: 14px 0 0;
+  padding: 0 12px;
+  border-radius: 24px;
+}
+#catalog svg {
+  width: 16px;
+}
+#passfields {
+  margin-top: 7px;
+}
+#passfields input {
+  margin-top: 3px;
+}
+#diffView canvas {
+  width: 100%;
+  max-height: 46vh;
+  object-fit: contain;
+}
+#modal:has(#diffView) {
+  width: min(95vw, 680px);
+}
+#modal:has(#recognized) {
+  width: min(95vw, 600px);
+}
+#fields #recognized {
+  height: 44vh;
+}
+#fields #passfields input {
+  min-height: 38px;
+}
+#protection label {
+  font-size: 14px;
+}
+#portable {
+  text-align: center;
+  text-decoration: none;
+  padding: 14px;
+}
+#getApp {
+  background: var(--surface);
+  padding: 0 15px;
+  border-radius: 25px;
+  border: 1px solid var(--line);
+  font-size: 14px;
+}
+body:has(#home[hidden]) #getApp {
+  display: none;
+}
+#modal:has([title="Compare pages"]) #fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+#modal:has([title="Compare pages"]) {
+  width: min(500px, 96vw);
+}
+#modal:has([title="Compare pages"]) #fields button {
+  background: var(--hover);
+  font-size: 13px;
+}
+@media (max-width: 425px) {
+  #catalog,
+  #sample {
+    font-size: 13px;
+    margin-top: 8px;
+  }
+  #modal:has([title="Compare pages"]) #fields button {
+    gap: 7px;
+    padding: 8px;
+  }
+  #getApp {
+    font-size: 13px;
+    padding: 0 10px;
+  }
+}
+@media (max-height: 700px) {
+  #catalogGrid button {
+    padding: 5px;
+  }
+  #fields #catalogGrid button {
+    min-height: 49px;
+  }
+}
