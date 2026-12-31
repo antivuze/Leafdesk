@@ -1,6 +1,6 @@
 {
   "name": "leafdesk",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "",
   "scripts": {
     "test": "python3 smoke.py && python3 advanced.py && python3 regression.py",

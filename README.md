@@ -1,12 +1,12 @@
-# Leafdesk 0.3.1
+# Leafdesk 0.3.2
 
-[Open Leafdesk](https://leafdesk-pdf.greatmoth32.chatgpt.site/) · [Try the sample](https://leafdesk-pdf.greatmoth32.chatgpt.site/Leafdesk#sample) · [Download the offline editor](https://leafdesk-pdf.greatmoth32.chatgpt.site/Leafdesk-0.3.1-portable.zip)
+[Open Leafdesk](https://antivuze.github.io/Leafdesk/) · [Try the sample](https://antivuze.github.io/Leafdesk/Leafdesk.html#sample) · [Download the offline editor](https://github.com/antivuze/Leafdesk/releases/download/v0.3.2/Leafdesk-0.3.2-portable.zip)
 
 Leafdesk is a free PDF editor for your browser. Open a file, make changes and export a copy. No sign-in, document upload or subscription.
 
 ## Windows and macOS
 
-1. Visit the link above and choose **Download**. Extract the ZIP and keep Leafdesk.html.
+1. Choose **Download the offline editor** above. Extract the ZIP and keep Leafdesk.html.
 2. Double-click it to open it in a current desktop browser. If needed, use Open With and choose Chrome or Edge.
 3. Pick **Try a sample** to explore the editor. Choose **All tools** to start a specific task.
 4. Save your changes with **Export** before closing the tab.
@@ -58,9 +58,7 @@ npm run build
 python3 -m pip install playwright pymupdf python-docx openpyxl python-pptx
 python3 -m playwright install chromium
 npm test
-python3 advanced.py
-python3 regression.py
-python3 portable.py build --web
+python3 portable.py build
 ```
 
 Set CHROME_BIN to an existing Chromium executable if needed. The Python dependencies are for tests only. Serve this directory at localhost to exercise the web version. Bump the cache name in sw.js with each release. The generated editor embeds the PDF, OCR and conversion libraries and their notices.

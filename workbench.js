@@ -609,7 +609,7 @@ if (location.protocol !== "file:") {
     () => {
       modal(
         "Use Leafdesk offline",
-        '<p>On Windows or macOS, download the editor once and open Leafdesk.html in a current desktop browser. It works without a connection.</p><a id="portable" class="blue" href="./Leafdesk.html" download="Leafdesk.html">Download offline editor</a><p>For an app window, use Install in Chrome or Edge, or Add to Dock in Safari if available. Keep the downloaded file as an offline backup.</p>',
+        '<p>On Windows or macOS, extract the downloaded ZIP and open Leafdesk.html in a current desktop browser. It works without a connection.</p><a id="portable" class="blue" href="https://github.com/antivuze/Leafdesk/releases/download/v0.3.2/Leafdesk-0.3.2-portable.zip">Download offline editor</a><p>For an app window, use Install in Chrome or Edge, or Add to Dock in Safari if available. Keep the downloaded file as an offline backup.</p>',
       );
       if (promptInstall)
         button(

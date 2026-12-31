@@ -1,4 +1,4 @@
-const cacheName = "leafdesk-0.3.1";
+const cacheName = "leafdesk-0.3.2";
 const assets = [
   "./",
   "./index.html",

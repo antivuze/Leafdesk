@@ -1597,7 +1597,7 @@ bind("more", "Ellipsis", "Document menu", () => {
 function help() {
   modal(
     "Using Leafdesk",
-    "<p>Open several files to merge them. Use the sidebar to move, rotate, duplicate or delete a page. Select a mark to move or remove it.</p><p>Text adds new words. Edit replaces a horizontal text run on white and flattens the page. Use OCR for English scans. For sensitive content use Redact, then inspect the exported copy.</p><p>⌘ / Ctrl + Z to undo, Shift + Z with the same modifier to redo. Use ⌘ / Ctrl + S to export and ⌘ / Ctrl + F to find text.</p><p>Changes live in this tab only. Export before closing. Reopening an export won’t restore editable marks.</p><p>Use arrow keys to move a selected mark, or Shift and arrows for larger steps. Apply text with Ctrl or ⌘ and Enter.</p><p>Leafdesk 0.3.1 · MIT license · Offline</p>",
+    "<p>Open several files to merge them. Use the sidebar to move, rotate, duplicate or delete a page. Select a mark to move or remove it.</p><p>Text adds new words. Edit replaces a horizontal text run on white and flattens the page. Use OCR for English scans. For sensitive content use Redact, then inspect the exported copy.</p><p>⌘ / Ctrl + Z to undo, Shift + Z with the same modifier to redo. Use ⌘ / Ctrl + S to export and ⌘ / Ctrl + F to find text.</p><p>Changes live in this tab only. Export before closing. Reopening an export won’t restore editable marks.</p><p>Use arrow keys to move a selected mark, or Shift and arrows for larger steps. Apply text with Ctrl or ⌘ and Enter.</p><p>Leafdesk 0.3.2 · MIT license · Offline</p>",
   );
 }
 document.onkeydown = (e) => {
